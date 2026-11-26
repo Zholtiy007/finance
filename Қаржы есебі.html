@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="kk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Қаржы есебі</title>
+<style>
+:root{--bg:#f4f6f9;--cd:#fff;--tx:#1b2430;--mu:#6b7785;--ac:#2e75b6;--ok:#2e7d32;--bad:#c62828;--bd:#dde3ea;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171d;--cd:#1b232c;--tx:#e6ebf0;--mu:#93a0ad;--ac:#5aa2e0;--ok:#66bb6a;--bad:#ef5350;--bd:#2c3742;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12171d;--cd:#1b232c;--tx:#e6ebf0;--mu:#93a0ad;--ac:#5aa2e0;--ok:#66bb6a;--bad:#ef5350;--bd:#2c3742;color-scheme:dark}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:Arial,Helvetica,sans-serif;font-size:15px}
+body{max-width:760px;margin:0 auto;padding:12px 12px 40px}
+h1{font-size:20px;margin:6px 0}h2{font-size:16px;margin:18px 0 8px;color:var(--ac)}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+input,select,button{font:inherit;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--cd);color:var(--tx);max-width:100%}
+button{cursor:pointer;background:var(--ac);color:#fff;border:0;font-weight:bold}
+nav{display:flex;gap:6px;margin:10px 0;overflow-x:auto}nav button{background:var(--cd);color:var(--tx);border:1px solid var(--bd);flex:1;white-space:nowrap}
+nav button.on{background:var(--ac);color:#fff}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.c,.c2{background:var(--cd);border:1px solid var(--bd);border-radius:10px;padding:10px}
+.c span{display:block;color:var(--mu);font-size:12px}.c b{font-size:17px}
+.neg{color:var(--bad)}.pos{color:var(--ok)}.mu{color:var(--mu)}.r{text-align:right}
+.sc{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:7px 6px;border-bottom:1px solid var(--bd);text-align:left;font-size:14px}th{color:var(--mu);font-size:12px}
+.bar{height:8px;min-width:70px;background:var(--bd);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}.bar i.bad{background:var(--bad)}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.it{display:flex;align-items:center;gap:8px;background:var(--cd);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.it>div{flex:1;min-width:0}.it small{display:block;color:var(--mu)}.x{background:none;color:var(--mu);padding:4px 8px}
+textarea{width:100%;min-height:70px;box-sizing:border-box;border:1px solid var(--bd);border-radius:8px;background:var(--cd);color:var(--tx)}
+</style></head><body>
+<header><h1>Жеке қаржы есебі</h1><input type="month" id="mo" onchange="M=this.value||M;render()"></header>
+<nav><button data-t="home" onclick="go('home')">Басты бет</button><button data-t="tx" onclick="go('tx')">Жазбалар</button><button data-t="sv" onclick="go('sv')">Жинақ</button><button data-t="set" onclick="go('set')">Баптау</button></nav>
+<main id="v"></main>
+<script>
+const EX=["Азық-түлік","Тұрғын үй (жалдау)","Коммуналдық төлемдер","Байланыс және интернет","Көлік","Киім-кешек","Денсаулық","Білім","Ойын-сауық","Кафе және мейрамхана","Сыйлықтар","Қарыз төлемі","Басқа шығыс"];
+const IN=["Жалақы","Сабақ беру (репетиторлық)","Сыйақы","Сыйлық ақша","Қосымша табыс","Басқа кіріс"];
+const SK=["Жинақ шоты","Депозит","Акциялар/облигациялар","Алтын","Басқа"];
+const B0=[80000,90000,20000,8000,25000,20000,15000,20000,15000,20000,10000,0,10000];
+const MN=["Қаңтар","Ақпан","Наурыз","Сәуір","Мамыр","Маусым","Шілде","Тамыз","Қыркүйек","Қазан","Қараша","Желтоқсан"];
+let S=null;try{S=JSON.parse(localStorage.getItem('qarzhy')||'null')}catch(e){}
+S=S||{tx:[],sv:[],gl:[],bg:Object.fromEntries(EX.map((c,i)=>[c,B0[i]]))};
+const save=()=>{try{localStorage.setItem('qarzhy',JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fm=n=>Math.round(n).toLocaleString('ru-RU')+' ₸';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const TD=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+let M=TD.slice(0,7),tab='home';
+const ML=()=>MN[+M.slice(5)-1]+' '+M.slice(0,4);
+const fd=d=>d.split('-').reverse().join('.');
+const opt=(a,sel)=>a.map(x=>`<option${x===sel?' selected':''}>${esc(x)}</option>`).join('');
+const inM=x=>x.d.startsWith(M);
+const sum=f=>S.tx.filter(f).reduce((s,x)=>s+x.a,0);
+const ssum=f=>S.sv.filter(f).reduce((s,x)=>s+x.a,0);
+const err=m=>{$('er').textContent=m};
+const go=t=>{tab=t;render()};
+const kp=(l,v)=>`<div class="c"><span>${l}</span><b class="${v<0?'neg':''}">${fm(v)}</b></div>`;
+function del(k,id){S[k]=S[k].filter(x=>x.id!=id);save();render()}
+
+function vHome(){
+ const inc=sum(x=>x.t=='Кіріс'&&inM(x)),ex=sum(x=>x.t=='Шығыс'&&inM(x)),sv=ssum(inM);
+ const rows=EX.map(c=>{const a=sum(x=>x.t=='Шығыс'&&x.c==c&&inM(x)),b=S.bg[c]||0,p=b?a/b:0;
+  return `<tr><td>${esc(c)}</td><td class="r">${fm(b)}</td><td class="r ${p>1?'neg':''}">${fm(a)}</td><td><div class="bar"><i class="${p>1?'bad':''}" style="width:${Math.min(p,1)*100}%"></i></div></td></tr>`}).join('');
+ const ir=IN.map(c=>`<tr><td>${esc(c)}</td><td class="r">${fm(sum(x=>x.t=='Кіріс'&&x.c==c&&inM(x)))}</td></tr>`).join('');
+ return `<div class="kp">${kp('Кіріс',inc)}${kp('Шығыс',ex)}${kp('Жинаққа салынды',sv)}${kp('Қалған ақша',inc-ex-sv)}</div>
+ <h2>Шығыс санаттары — ${ML()}</h2><div class="sc"><table><tr><th>Санат<th class="r">Бюджет<th class="r">Нақты<th>Орындалу</tr>${rows}</table></div>
+ <h2>Кіріс санаттары</h2><div class="sc"><table>${ir}</table></div>`}
+
+function vTx(){
+ const L=S.tx.filter(inM).sort((a,b)=>b.d.localeCompare(a.d));
+ const li=L.map(x=>`<div class="it"><div><b>${esc(x.c)}</b><small>${fd(x.d)} ${esc(x.n||'')}</small></div><span class="${x.t=='Кіріс'?'pos':'neg'}">${x.t=='Кіріс'?'+':'−'}${fm(x.a)}</span><button class="x" onclick="del('tx','${x.id}')">✕</button></div>`).join('');
+ return `<div class="c2"><h2 style="margin-top:0">Жаңа жазба</h2><div class="f"><input type="date" id="td" value="${TD}"><select id="tt" onchange="$('tc').innerHTML=opt(this.value=='Кіріс'?IN:EX)">${opt(['Шығыс','Кіріс'])}</select><select id="tc">${opt(EX)}</select><input type="number" id="ta" min="0" placeholder="Сомасы (₸)"><input id="tn" placeholder="Сипаттама"><button onclick="addTx()">Қосу</button></div><p id="er" class="neg"></p></div>
+ <h2>${ML()} жазбалары</h2>${li||'<p class="mu">Бұл айда жазба жоқ.</p>'}`}
+function addTx(){const a=parseFloat($('ta').value),d=$('td').value;
+ if(!(a>0)||!d)return err('Күнін және сомасын дұрыс енгізіңіз.');
+ S.tx.push({id:uid(),d,t:$('tt').value,c:$('tc').value,n:$('tn').value.trim(),a});M=d.slice(0,7);save();render()}
+
+function vSv(){
+ const gs=S.gl.map(g=>{const s=ssum(x=>x.g==g.n),p=g.a?Math.min(s/g.a,1):0,rem=Math.max(g.a-s,0);let nd='';
+  if(g.d){const[y,m]=g.d.split('-').map(Number);const mm=(y-+TD.slice(0,4))*12+m-+TD.slice(5,7)+1;nd=rem?` · айына ${fm(rem/Math.max(mm,1))} керек`:' · мақсатқа жетті ✓'}
+  return `<div class="it"><div><b>${esc(g.n)}</b><small>${fm(s)} / ${fm(g.a)} (${Math.round(p*100)}%)${g.d?' · мерзімі '+fd(g.d):''}${nd}</small><div class="bar" style="margin-top:6px"><i style="width:${p*100}%"></i></div></div><button class="x" onclick="del('gl','${g.id}')">✕</button></div>`}).join('');
+ const L=S.sv.filter(inM).sort((a,b)=>b.d.localeCompare(a.d));
+ const li=L.map(x=>`<div class="it"><div><b>${esc(x.g)}</b><small>${fd(x.d)} · ${esc(x.k)}</small></div><span class="pos">${fm(x.a)}</span><button class="x" onclick="del('sv','${x.id}')">✕</button></div>`).join('');
+ const tot=SK.map(k=>`<tr><td>${esc(k)}</td><td class="r">${fm(ssum(x=>x.k==k))}</td></tr>`).join('');
+ return `<div class="kp">${kp('Осы айда салынды',ssum(inM))}${kp('Барлық жинақ',ssum(()=>true))}</div>
+ <h2>Жинаққа / инвестицияға сома салу</h2><div class="c2"><div class="f"><input type="date" id="sd" value="${TD}"><select id="sg">${opt(['Жалпы жинақ',...S.gl.map(g=>g.n)])}</select><select id="sk">${opt(SK)}</select><input type="number" id="sa" min="0" placeholder="Сомасы (₸)"><button onclick="addSv()">Қосу</button></div><p id="er" class="neg"></p></div>
+ <h2>${ML()} салымдары</h2>${li||'<p class="mu">Бұл айда салым жоқ.</p>'}
+ <h2>Түрлері бойынша (барлығы)</h2><div class="sc"><table>${tot}</table></div>
+ <h2>Мақсаттар</h2>${gs||'<p class="mu">Мақсат әлі қосылмаған.</p>'}
+ <div class="c2"><div class="f"><input id="gn" placeholder="Мақсат атауы"><input type="number" id="ga" min="0" placeholder="Мақсатты сома (₸)"><input type="date" id="gd"><button onclick="addGl()">Мақсат қосу</button></div><p id="er2" class="neg"></p></div>`}
+function addSv(){const a=parseFloat($('sa').value),d=$('sd').value;
+ if(!(a>0)||!d)return err('Күнін және сомасын дұрыс енгізіңіз.');
+ S.sv.push({id:uid(),d,g:$('sg').value,k:$('sk').value,a});M=d.slice(0,7);save();render()}
+function addGl(){const n=$('gn').value.trim(),a=parseFloat($('ga').value);
+ if(!n||!(a>0)||S.gl.some(g=>g.n==n)||n=='Жалпы жинақ')return $('er2').textContent='Атауын және мақсатты соманы енгізіңіз (атау қайталанбауы керек).';
+ S.gl.push({id:uid(),n,a,d:$('gd').value});save();render()}
+
+function vSet(){
+ const b=EX.map((c,i)=>`<tr><td>${esc(c)}</td><td class="r"><input type="number" min="0" value="${S.bg[c]||0}" style="width:120px" onchange="S.bg[EX[${i}]]=+this.value||0;save()"></td></tr>`).join('');
+ return `<h2>Айлық бюджет (₸)</h2><div class="sc"><table>${b}</table></div>
+ <h2>Деректердің көшірмесі</h2><p class="mu">Деректер тек осы құрылғының браузерінде сақталады. Көшірме алып, қауіпсіз жерге сақтаңыз.</p>
+ <textarea id="bk" placeholder="Көшірме осында шығады"></textarea>
+ <div class="f" style="margin-top:8px"><button onclick="$('bk').value=JSON.stringify(S)">Көшірме алу</button><button onclick="imp()">Көшірмеден қалпына келтіру</button></div><p id="er" class="neg"></p>`}
+function imp(){try{const o=JSON.parse($('bk').value);if(!o.tx||!o.sv||!o.gl||!o.bg)throw 0;S=o;save();render()}catch(e){err('Көшірме дұрыс емес.')}}
+
+function render(){
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+ $('mo').value=M;$('v').innerHTML={home:vHome,tx:vTx,sv:vSv,set:vSet}[tab]()}
+render();
+</script></body></html>
